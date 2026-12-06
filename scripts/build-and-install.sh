@@ -66,7 +66,7 @@ pkill -9 -x QuotaWidgetExtension 2>/dev/null || true
 # briefly hides desktop widgets, so avoid doing it on every install.
 NEW_ICON_HASH="$(icon_hash "$APP_DEST")"
 if [[ "${REFRESH_ICONS:-0}" == "1" || "$OLD_ICON_HASH" != "$NEW_ICON_HASH" ]]; then
-  echo "App icon changed — refreshing icon caches..."
+  echo "Refreshing icon caches..."
   APP_DEST="$APP_DEST" swift -e 'import AppKit; NSWorkspace.shared.noteFileSystemChanged(ProcessInfo.processInfo.environment["APP_DEST"]!)' 2>/dev/null || true
   killall -u "$USER" iconservicesagent NotificationCenter 2>/dev/null || true
 fi
