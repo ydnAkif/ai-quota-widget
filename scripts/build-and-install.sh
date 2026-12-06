@@ -47,6 +47,10 @@ pkill -9 -x QuotaWidgetExtension 2>/dev/null || true
 # Unregister the DerivedData build copy so macOS only loads the /Applications extension
 pluginkit -r "$APP_BUILT/Contents/PlugIns/QuotaWidgetExtension.appex" 2>/dev/null || true
 
+# Fingerprint the installed icon so we only flush icon caches when it actually changes
+icon_hash() { shasum "$1/Contents/Resources/AppIcon.icns" 2>/dev/null | cut -d' ' -f1 || true; }
+OLD_ICON_HASH="$(icon_hash "$APP_DEST")"
+
 echo "Installing in-place to $APP_DEST..."
 mkdir -p "$APP_DEST"
 rsync -a --delete "$APP_BUILT/" "$APP_DEST/"
@@ -56,8 +60,16 @@ echo "Registering WidgetKit extension with LaunchServices..."
 /System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister -f -R "$APP_DEST"
 pluginkit -a "$APP_DEST/Contents/PlugIns/QuotaWidgetExtension.appex" 2>/dev/null || true
 pkill -9 -x QuotaWidgetExtension 2>/dev/null || true
-swift -e 'import AppKit; NSWorkspace.shared.noteFileSystemChanged("/Applications/QuotaMonitor.app")' 2>/dev/null || true
-killall -u "$USER" iconservicesagent NotificationCenter 2>/dev/null || true
+
+# Refresh icon caches (Finder, Dock, Widget Gallery) only on first install, when the
+# icon changed, or when forced with REFRESH_ICONS=1. Restarting NotificationCenter
+# briefly hides desktop widgets, so avoid doing it on every install.
+NEW_ICON_HASH="$(icon_hash "$APP_DEST")"
+if [[ "${REFRESH_ICONS:-0}" == "1" || "$OLD_ICON_HASH" != "$NEW_ICON_HASH" ]]; then
+  echo "App icon changed — refreshing icon caches..."
+  APP_DEST="$APP_DEST" swift -e 'import AppKit; NSWorkspace.shared.noteFileSystemChanged(ProcessInfo.processInfo.environment["APP_DEST"]!)' 2>/dev/null || true
+  killall -u "$USER" iconservicesagent NotificationCenter 2>/dev/null || true
+fi
 
 echo "Launching QuotaMonitor..."
 open "$APP_DEST"
