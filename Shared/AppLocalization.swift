@@ -1,0 +1,232 @@
+import Foundation
+
+public enum AppLanguage: String, Codable, CaseIterable, Identifiable, Sendable {
+    case turkish = "tr"
+    case english = "en"
+
+    public var id: String { rawValue }
+
+    public var nativeName: String {
+        switch self {
+        case .turkish: return "Türkçe"
+        case .english: return "English"
+        }
+    }
+
+    public var localeIdentifier: String {
+        switch self {
+        case .turkish: return "tr_TR"
+        case .english: return "en_US"
+        }
+    }
+}
+
+public struct AppSettings: Codable, Equatable, Sendable {
+    public var language: AppLanguage
+
+    public init(language: AppLanguage = .turkish) {
+        self.language = language
+    }
+}
+
+public extension AppGroup {
+    static let settingsFileName = "settings.json"
+
+    static var settingsFileURL: URL? {
+        containerURL?.appendingPathComponent(settingsFileName, isDirectory: false)
+    }
+
+    static func loadSettings() -> AppSettings {
+        if let url = settingsFileURL,
+           let data = try? Data(contentsOf: url),
+           let decoded = try? JSONDecoder().decode(AppSettings.self, from: data) {
+            return decoded
+        }
+        if let defaults = UserDefaults(suiteName: identifier),
+           let raw = defaults.string(forKey: "appLanguage"),
+           let lang = AppLanguage(rawValue: raw) {
+            return AppSettings(language: lang)
+        }
+        return AppSettings(language: .turkish)
+    }
+
+    static func saveSettings(_ settings: AppSettings) {
+        if let defaults = UserDefaults(suiteName: identifier) {
+            defaults.set(settings.language.rawValue, forKey: "appLanguage")
+        }
+        guard let container = containerURL else { return }
+        try? FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
+        let url = container.appendingPathComponent(settingsFileName, isDirectory: false)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? encoder.encode(settings) {
+            try? data.write(to: url, options: [.atomic])
+        }
+    }
+}
+
+public struct L10n: Sendable {
+    public let language: AppLanguage
+
+    public init(_ language: AppLanguage) {
+        self.language = language
+    }
+
+    public static var current: L10n {
+        L10n(AppGroup.loadSettings().language)
+    }
+
+    // MARK: - Widget Strings
+
+    public var smallHeaderTitle: String {
+        switch language {
+        case .turkish: return "Kotalar"
+        case .english: return "Quotas"
+        }
+    }
+
+    public var mediumHeaderTitle: String {
+        switch language {
+        case .turkish: return "AI Kotaları"
+        case .english: return "AI Quotas"
+        }
+    }
+
+    public var smallWaiting: String {
+        switch language {
+        case .turkish: return "bekleniyor"
+        case .english: return "waiting"
+        }
+    }
+
+    public var mediumWaiting: String {
+        switch language {
+        case .turkish: return "veri bekleniyor"
+        case .english: return "waiting for data"
+        }
+    }
+
+    public var stalePrefix: String {
+        switch language {
+        case .turkish: return "eski"
+        case .english: return "stale"
+        }
+    }
+
+    public var noData: String {
+        switch language {
+        case .turkish: return "veri yok"
+        case .english: return "no data"
+        }
+    }
+
+    public var resetDone: String {
+        switch language {
+        case .turkish: return "sıfırlandı"
+        case .english: return "reset"
+        }
+    }
+
+    public var resetUnknown: String {
+        switch language {
+        case .turkish: return "sıfırlanma: —"
+        case .english: return "resets: —"
+        }
+    }
+
+    public func resetIn(_ duration: String) -> String {
+        switch language {
+        case .turkish: return "sıfırlanma: \(duration)"
+        case .english: return "resets in \(duration)"
+        }
+    }
+
+    /// Maps canonical stored window labels ("5s", "7g", "Ay", etc.) to the active display language.
+    public func windowLabel(_ canonical: String) -> String {
+        switch language {
+        case .turkish:
+            switch canonical {
+            case "5h": return "5s"
+            case "7d": return "7g"
+            case "Mo": return "Ay"
+            case "Quota": return "Kota"
+            default: return canonical
+            }
+        case .english:
+            switch canonical {
+            case "5s": return "5h"
+            case "7g": return "7d"
+            case "Ay": return "Mo"
+            case "Kota": return "Quota"
+            default: return canonical
+            }
+        }
+    }
+
+    /// Localizes a stored ServiceQuota note (e.g. "veri yok") dynamically.
+    public func localizedNote(_ rawNote: String?) -> String {
+        guard let rawNote, !rawNote.isEmpty else { return noData }
+        if rawNote == "veri yok" || rawNote == "no data" {
+            return noData
+        }
+        return rawNote
+    }
+
+    // MARK: - Menu Bar Strings
+
+    public var appTooltip: String {
+        switch language {
+        case .turkish: return "AI Kota İzleyici"
+        case .english: return "AI Quota Monitor"
+        }
+    }
+
+    public var menuUpdating: String {
+        switch language {
+        case .turkish: return "AI Kotaları — Güncelleniyor…"
+        case .english: return "AI Quotas — Updating…"
+        }
+    }
+
+    public func menuLastUpdated(_ timeString: String) -> String {
+        switch language {
+        case .turkish: return "AI Kotaları — Son: \(timeString)"
+        case .english: return "AI Quotas — Updated: \(timeString)"
+        }
+    }
+
+    public var menuRefreshNow: String {
+        switch language {
+        case .turkish: return "Şimdi Yenile"
+        case .english: return "Refresh Now"
+        }
+    }
+
+    public var menuLaunchAtLogin: String {
+        switch language {
+        case .turkish: return "Oturum Açılışında Başlat"
+        case .english: return "Launch at Login"
+        }
+    }
+
+    public var menuLanguage: String {
+        switch language {
+        case .turkish: return "Dil"
+        case .english: return "Language"
+        }
+    }
+
+    public var menuQuit: String {
+        switch language {
+        case .turkish: return "Çıkış"
+        case .english: return "Quit"
+        }
+    }
+
+    public func formatPercent(_ value: Int) -> String {
+        switch language {
+        case .turkish: return "%\(value)"
+        case .english: return "\(value)%"
+        }
+    }
+}
