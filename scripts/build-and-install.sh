@@ -56,6 +56,8 @@ echo "Registering WidgetKit extension with LaunchServices..."
 /System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister -f -R "$APP_DEST"
 pluginkit -a "$APP_DEST/Contents/PlugIns/QuotaWidgetExtension.appex" 2>/dev/null || true
 pkill -9 -x QuotaWidgetExtension 2>/dev/null || true
+swift -e 'import AppKit; NSWorkspace.shared.noteFileSystemChanged("/Applications/QuotaMonitor.app")' 2>/dev/null || true
+killall -u "$USER" iconservicesagent NotificationCenter 2>/dev/null || true
 
 echo "Launching QuotaMonitor..."
 open "$APP_DEST"
