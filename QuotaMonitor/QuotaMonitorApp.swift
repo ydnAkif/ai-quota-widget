@@ -63,9 +63,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var refreshTimer: Timer?
     private var lastSnapshot: QuotaSnapshot?
     private var currentLanguage: AppLanguage = AppGroup.loadSettings().language
+    private var currentTheme: AppTheme = AppGroup.loadSettings().theme
     private var isRefreshing = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        applyAppAppearance(currentTheme)
         loginItemManager.ensureRegisteredIfNeeded()
         setupStatusItem()
         schedulePeriodicRefresh()
@@ -144,10 +146,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         currentLanguage = selected
-        AppGroup.saveSettings(AppSettings(language: selected))
+        AppGroup.saveSettings(AppSettings(language: selected, theme: currentTheme))
         statusItem?.button?.toolTip = L10n(selected).appTooltip
         rebuildMenu()
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    @objc private func handleSelectTheme(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let selected = AppTheme(rawValue: raw),
+              selected != currentTheme else {
+            return
+        }
+        currentTheme = selected
+        AppGroup.saveSettings(AppSettings(language: currentLanguage, theme: selected))
+        applyAppAppearance(selected)
+        rebuildMenu()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    private func applyAppAppearance(_ theme: AppTheme) {
+        switch theme {
+        case .system:
+            NSApp.appearance = nil
+        case .light:
+            NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark:
+            NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
     }
 
     @objc private func handleQuit() {
@@ -247,6 +273,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         languageItem.submenu = languageSubmenu
         menu.addItem(languageItem)
+
+        // Appearance submenu (System / Light / Dark)
+        let themeItem = NSMenuItem(title: l10n.menuAppearance, action: nil, keyEquivalent: "")
+        let themeSubmenu = NSMenu()
+        for theme in AppTheme.allCases {
+            let opt = NSMenuItem(
+                title: l10n.themeName(theme),
+                action: #selector(handleSelectTheme(_:)),
+                keyEquivalent: ""
+            )
+            opt.target = self
+            opt.representedObject = theme.rawValue
+            opt.state = (theme == currentTheme) ? .on : .off
+            themeSubmenu.addItem(opt)
+        }
+        themeItem.submenu = themeSubmenu
+        menu.addItem(themeItem)
 
         menu.addItem(.separator())
 

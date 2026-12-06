@@ -21,7 +21,7 @@
   - **Small & Medium** sizes with progress bars, percentage indicators, reset countdowns, and secondary window badges (`7d`, `Mo`, or Copilot request counts like `162/1500`).
   - Automatically dims when data is older than **15 minutes** so stale snapshots are immediately recognizable.
 - **Unobtrusive Background Host App (`LSUIElement`):**
-  - No Dock icon; lives quietly in the menu bar with **Refresh Now**, **Launch at Login** (`SMAppService.mainApp`), and **Language** (`Türkçe` / `English`) switcher.
+  - No Dock icon; lives quietly in the menu bar with **Refresh Now**, **Launch at Login** (`SMAppService.mainApp`), **Language** (`Türkçe` / `English`), and **Appearance** (`System` / `Light` / `Dark`) switchers.
   - Refreshes automatically every **5 minutes** and on wake from sleep.
 - **Fault-Isolated Collectors:** All 5 sources are collected concurrently; if any service is unconfigured or unreachable, it shows `no data` / `veri yok` while the others keep working.
 - **Privacy & Security First:** Tokens are read only from your local CLI credentials/Keychain, never logged or persisted into `quota.json`, sent using ephemeral `URLSession`s strictly to their own service endpoints.
@@ -93,7 +93,7 @@ After installation:
 Codex, Claude, Kimi, Gemini ve GitHub Copilot kullanım yüzdelerini ve sıfırlanmaya kalan sürelerini macOS masaüstünde gösteren yerel WidgetKit uygulaması.
 
 - **Kurulum:** `./scripts/build-and-install.sh` betiği makinenizdeki `Apple Development` sertifikasını otomatik algılayıp `Local.xcconfig` oluşturur, uygulamayı `/Applications/QuotaMonitor.app` altına kurar ve başlatır.
-- **Dil Değiştirme:** Menü çubuğu ikonundan **Dil / Language → Türkçe / English** seçtiğinizde hem menü hem masaüstü widget'ı anında güncellenir.
+- **Dil ve Tema:** Menü çubuğu ikonundan **Dil / Language** (`Türkçe` / `English`) ve **Görünüm / Appearance** (`Sistem` / `Açık` / `Koyu`) seçtiğinizde hem menü hem masaüstü widget'ı anında güncellenir.
 - **Güvenlik:** Token'lar loglanmaz, `quota.json` dosyasına yazılmaz ve yalnızca kendi resmi servis uç noktalarına gönderilir.
 
 ## License

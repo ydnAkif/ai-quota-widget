@@ -5,6 +5,7 @@ struct QuotaTimelineEntry: TimelineEntry {
     let date: Date
     let snapshot: QuotaSnapshot?
     let language: AppLanguage
+    let theme: AppTheme
     let isPlaceholder: Bool
 
     var isStale: Bool {
@@ -16,34 +17,53 @@ struct QuotaTimelineEntry: TimelineEntry {
 
 struct QuotaTimelineProvider: TimelineProvider {
     func placeholder(in context: Context) -> QuotaTimelineEntry {
-        let language = AppGroup.loadSettings().language
+        let settings = AppGroup.loadSettings()
         return QuotaTimelineEntry(
             date: Date(),
             snapshot: .placeholder(),
-            language: language,
+            language: settings.language,
+            theme: settings.theme,
             isPlaceholder: true
         )
     }
 
     func getSnapshot(in context: Context, completion: @escaping (QuotaTimelineEntry) -> Void) {
         let now = Date()
-        let language = AppGroup.loadSettings().language
+        let settings = AppGroup.loadSettings()
         let existing = AppGroup.loadSnapshot()
         if context.isPreview {
             let snap = existing ?? .placeholder(at: now)
-            completion(QuotaTimelineEntry(date: now, snapshot: snap, language: language, isPlaceholder: existing == nil))
+            completion(QuotaTimelineEntry(
+                date: now,
+                snapshot: snap,
+                language: settings.language,
+                theme: settings.theme,
+                isPlaceholder: existing == nil
+            ))
             return
         }
-        completion(QuotaTimelineEntry(date: now, snapshot: existing, language: language, isPlaceholder: false))
+        completion(QuotaTimelineEntry(
+            date: now,
+            snapshot: existing,
+            language: settings.language,
+            theme: settings.theme,
+            isPlaceholder: false
+        ))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<QuotaTimelineEntry>) -> Void) {
         let now = Date()
-        let language = AppGroup.loadSettings().language
+        let settings = AppGroup.loadSettings()
         let snapshot = AppGroup.loadSnapshot()
 
         guard let snapshot else {
-            let entry = QuotaTimelineEntry(date: now, snapshot: nil, language: language, isPlaceholder: false)
+            let entry = QuotaTimelineEntry(
+                date: now,
+                snapshot: nil,
+                language: settings.language,
+                theme: settings.theme,
+                isPlaceholder: false
+            )
             let nextCheck = now.addingTimeInterval(2 * 60)
             completion(Timeline(entries: [entry], policy: .after(nextCheck)))
             return
@@ -67,7 +87,13 @@ struct QuotaTimelineProvider: TimelineProvider {
 
         let uniqueSortedDates = Array(Set(dates)).sorted()
         let entries = uniqueSortedDates.map { date in
-            QuotaTimelineEntry(date: date, snapshot: snapshot, language: language, isPlaceholder: false)
+            QuotaTimelineEntry(
+                date: date,
+                snapshot: snapshot,
+                language: settings.language,
+                theme: settings.theme,
+                isPlaceholder: false
+            )
         }
 
         let nextReload = now.addingTimeInterval(5 * 60)

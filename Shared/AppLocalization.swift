@@ -21,11 +21,32 @@ public enum AppLanguage: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+public enum AppTheme: String, Codable, CaseIterable, Identifiable, Sendable {
+    case system
+    case light
+    case dark
+
+    public var id: String { rawValue }
+}
+
 public struct AppSettings: Codable, Equatable, Sendable {
     public var language: AppLanguage
+    public var theme: AppTheme
 
-    public init(language: AppLanguage = .turkish) {
+    public init(language: AppLanguage = .turkish, theme: AppTheme = .system) {
         self.language = language
+        self.theme = theme
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case language
+        case theme
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .turkish
+        self.theme = try container.decodeIfPresent(AppTheme.self, forKey: .theme) ?? .system
     }
 }
 
@@ -42,17 +63,18 @@ public extension AppGroup {
            let decoded = try? JSONDecoder().decode(AppSettings.self, from: data) {
             return decoded
         }
-        if let defaults = UserDefaults(suiteName: identifier),
-           let raw = defaults.string(forKey: "appLanguage"),
-           let lang = AppLanguage(rawValue: raw) {
-            return AppSettings(language: lang)
+        if let defaults = UserDefaults(suiteName: identifier) {
+            let lang = defaults.string(forKey: "appLanguage").flatMap(AppLanguage.init(rawValue:)) ?? .turkish
+            let theme = defaults.string(forKey: "appTheme").flatMap(AppTheme.init(rawValue:)) ?? .system
+            return AppSettings(language: lang, theme: theme)
         }
-        return AppSettings(language: .turkish)
+        return AppSettings(language: .turkish, theme: .system)
     }
 
     static func saveSettings(_ settings: AppSettings) {
         if let defaults = UserDefaults(suiteName: identifier) {
             defaults.set(settings.language.rawValue, forKey: "appLanguage")
+            defaults.set(settings.theme.rawValue, forKey: "appTheme")
         }
         guard let container = containerURL else { return }
         try? FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
@@ -213,6 +235,24 @@ public struct L10n: Sendable {
         switch language {
         case .turkish: return "Dil"
         case .english: return "Language"
+        }
+    }
+
+    public var menuAppearance: String {
+        switch language {
+        case .turkish: return "Görünüm"
+        case .english: return "Appearance"
+        }
+    }
+
+    public func themeName(_ theme: AppTheme) -> String {
+        switch (language, theme) {
+        case (.turkish, .system): return "Sistem"
+        case (.turkish, .light): return "Açık"
+        case (.turkish, .dark): return "Koyu"
+        case (.english, .system): return "System"
+        case (.english, .light): return "Light"
+        case (.english, .dark): return "Dark"
         }
     }
 

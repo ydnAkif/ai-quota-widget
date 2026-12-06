@@ -16,7 +16,43 @@ struct QuotaWidgetView: View {
         }
         .opacity(entry.isStale ? 0.45 : 1.0)
         .saturation(entry.isStale ? 0.35 : 1.0)
-        .containerBackground(.fill.tertiary, for: .widget)
+        .modifier(WidgetThemeModifier(theme: entry.theme))
+    }
+}
+
+private struct WidgetThemeModifier: ViewModifier {
+    let theme: AppTheme
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        switch theme {
+        case .system:
+            content
+                .containerBackground(.fill.tertiary, for: .widget)
+        case .light:
+            content
+                .environment(\.colorScheme, .light)
+                .containerBackground(for: .widget) {
+                    LinearGradient(
+                        colors: [Color(white: 0.99), Color(white: 0.94)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+        case .dark:
+            content
+                .environment(\.colorScheme, .dark)
+                .containerBackground(for: .widget) {
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.12, green: 0.13, blue: 0.17),
+                            Color(red: 0.08, green: 0.09, blue: 0.12)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+        }
     }
 }
 
