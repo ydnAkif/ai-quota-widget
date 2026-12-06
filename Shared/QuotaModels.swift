@@ -151,6 +151,25 @@ public struct QuotaSnapshot: Codable, Equatable, Sendable {
         self.services = services
     }
 
+    private enum CodingKeys: String, CodingKey {
+        case generatedAt
+        case services
+    }
+
+    private struct LossyServiceQuota: Decodable {
+        let value: ServiceQuota?
+        init(from decoder: Decoder) {
+            self.value = try? ServiceQuota(from: decoder)
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.generatedAt = try container.decode(Date.self, forKey: .generatedAt)
+        let rawServices = try container.decodeIfPresent([LossyServiceQuota].self, forKey: .services) ?? []
+        self.services = rawServices.compactMap(\.value)
+    }
+
     public static let staleThreshold: TimeInterval = 15 * 60
 
     public func isStale(at referenceDate: Date = Date()) -> Bool {

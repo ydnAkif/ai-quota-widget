@@ -40,16 +40,22 @@ xcodebuild \
   -derivedDataPath "$DERIVED" \
   build
 
-echo "Stopping any running QuotaMonitor..."
+echo "Stopping any running QuotaMonitor and WidgetKit extension..."
 pkill -x QuotaMonitor 2>/dev/null || true
+pkill -9 -x QuotaWidgetExtension 2>/dev/null || true
 
-echo "Installing to $APP_DEST..."
-rm -rf "$APP_DEST"
-ditto "$APP_BUILT" "$APP_DEST"
+# Unregister the DerivedData build copy so macOS only loads the /Applications extension
+pluginkit -r "$APP_BUILT/Contents/PlugIns/QuotaWidgetExtension.appex" 2>/dev/null || true
+
+echo "Installing in-place to $APP_DEST..."
+mkdir -p "$APP_DEST"
+rsync -a --delete "$APP_BUILT/" "$APP_DEST/"
 touch "$APP_DEST"
 
 echo "Registering WidgetKit extension with LaunchServices..."
 /System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister -f -R "$APP_DEST"
+pluginkit -a "$APP_DEST/Contents/PlugIns/QuotaWidgetExtension.appex" 2>/dev/null || true
+pkill -9 -x QuotaWidgetExtension 2>/dev/null || true
 
 echo "Launching QuotaMonitor..."
 open "$APP_DEST"

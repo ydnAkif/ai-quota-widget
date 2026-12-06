@@ -37,7 +37,20 @@ struct GeminiCollector: Sendable {
             return nil
         }
 
-        guard let data = await runProcess(executableURL: agyURL, arguments: ["usage", "--json"], timeout: 15),
+        // Retry once on transient CLI/network hiccup
+        var rawData: Data?
+        for attempt in 0..<2 {
+            if let data = await runProcess(executableURL: agyURL, arguments: ["usage", "--json"], timeout: 25),
+               !data.isEmpty {
+                rawData = data
+                break
+            }
+            if attempt == 0 {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+        }
+
+        guard let data = rawData,
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let command = json["command"] as? [String: Any],
               let cmdData = command["data"] as? [String: Any],
@@ -109,8 +122,11 @@ struct GeminiCollector: Sendable {
                 process.executableURL = executableURL
                 process.arguments = arguments
 
-                // Ensure Homebrew and standard paths are available under LaunchServices
+                // Ensure HOME and Homebrew paths are available under LaunchServices
                 var env = ProcessInfo.processInfo.environment
+                if env["HOME"] == nil || env["HOME"]?.isEmpty == true {
+                    env["HOME"] = FileManager.default.homeDirectoryForCurrentUser.path
+                }
                 let basePath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
                 if !basePath.contains("/opt/homebrew/bin") {
                     env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:\(basePath)"
@@ -118,9 +134,9 @@ struct GeminiCollector: Sendable {
                 process.environment = env
 
                 let stdoutPipe = Pipe()
-                let stderrPipe = Pipe()
+                process.standardInput = FileHandle.nullDevice
                 process.standardOutput = stdoutPipe
-                process.standardError = stderrPipe
+                process.standardError = FileHandle.nullDevice
 
                 let finishLock = NSLock()
                 var didResume = false
