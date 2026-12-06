@@ -10,9 +10,13 @@
 		85CDE1C08CF12AA4D8AEF0EF /* QuotaModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D01BB7D71BE142C315FEA14C /* QuotaModels.swift */; };
 		F74F081DB7A3CD008A7F9D4A /* TimeFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0FF057512AB0A33D1B95A8B /* TimeFormatting.swift */; };
 		D1DA960344A768EBD9114CC6 /* AppLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = C501F640FB7321CBE5F832C2 /* AppLocalization.swift */; };
+		3CB107BF4CD3F7558D329562 /* DarwinIPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 304E2E3BCB6AC2DCB09C6021 /* DarwinIPC.swift */; };
+		E2AE74A9A409C704C39EC5A6 /* QuotaWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB69448CD37DF09FC42A29C2 /* QuotaWidgetIntents.swift */; };
 		9355438337F49D994D04A1F9 /* QuotaMonitorApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E8C0FF26934367327973A03 /* QuotaMonitorApp.swift */; };
 		72E225302876B60AF23AF93B /* QuotaCollectorCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DA7197590D3AF1B4F12C18C /* QuotaCollectorCoordinator.swift */; };
 		3F52EC041E57388628FCA6E8 /* LoginItemManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1968A9F974EF8C83F6C943C /* LoginItemManager.swift */; };
+		D2AA7C43C4DF0FBEF0866B93 /* DirectoryWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCBCA941A8F2F2E672549A72 /* DirectoryWatcher.swift */; };
+		BFD6DC78F68E88884BD168A5 /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6679D0221D98C57591563ACB /* NotificationManager.swift */; };
 		B5D24016CFC81E833FCF3B7F /* CodexCollector.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDB64AC89E3C26F3CF0A2A51 /* CodexCollector.swift */; };
 		94BB86D48279D5C9A0FCF36F /* ClaudeCollector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 128A229889BCA55D2CB615F8 /* ClaudeCollector.swift */; };
 		C252AC38C120CD0A6941EFCA /* KimiCollector.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3BA126DCAE91638B841AAF /* KimiCollector.swift */; };
@@ -21,6 +25,8 @@
 		C5461A6BBB311E4AB85D42AB /* QuotaModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D01BB7D71BE142C315FEA14C /* QuotaModels.swift */; };
 		9EB5A5DB3F3724B232EC01EE /* TimeFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0FF057512AB0A33D1B95A8B /* TimeFormatting.swift */; };
 		6C90D8FAFCE4BD7D819D6A99 /* AppLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = C501F640FB7321CBE5F832C2 /* AppLocalization.swift */; };
+		710CFEEA4B1CC9625F82FF0C /* DarwinIPC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 304E2E3BCB6AC2DCB09C6021 /* DarwinIPC.swift */; };
+		F894BA170E50FCAB635E9BBA /* QuotaWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB69448CD37DF09FC42A29C2 /* QuotaWidgetIntents.swift */; };
 		DD5345A2C752904E617FAA06 /* QuotaWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56AB8B8D3E635FE44EF27150 /* QuotaWidgetBundle.swift */; };
 		E23449FA0EF68B116EC7037E /* QuotaTimelineProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73C7E845C0791DC84EB1C775 /* QuotaTimelineProvider.swift */; };
 		AA6A2394D56A6155F351CDD7 /* QuotaWidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F01C3C0AC82B421E0B8CEB1 /* QuotaWidgetViews.swift */; };
@@ -56,9 +62,13 @@
 		D01BB7D71BE142C315FEA14C /* QuotaModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "QuotaModels.swift"; path = "Shared/QuotaModels.swift"; sourceTree = SOURCE_ROOT; };
 		A0FF057512AB0A33D1B95A8B /* TimeFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TimeFormatting.swift"; path = "Shared/TimeFormatting.swift"; sourceTree = SOURCE_ROOT; };
 		C501F640FB7321CBE5F832C2 /* AppLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppLocalization.swift"; path = "Shared/AppLocalization.swift"; sourceTree = SOURCE_ROOT; };
+		304E2E3BCB6AC2DCB09C6021 /* DarwinIPC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DarwinIPC.swift"; path = "Shared/DarwinIPC.swift"; sourceTree = SOURCE_ROOT; };
+		FB69448CD37DF09FC42A29C2 /* QuotaWidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "QuotaWidgetIntents.swift"; path = "Shared/QuotaWidgetIntents.swift"; sourceTree = SOURCE_ROOT; };
 		9E8C0FF26934367327973A03 /* QuotaMonitorApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "QuotaMonitorApp.swift"; path = "QuotaMonitor/QuotaMonitorApp.swift"; sourceTree = SOURCE_ROOT; };
 		4DA7197590D3AF1B4F12C18C /* QuotaCollectorCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "QuotaCollectorCoordinator.swift"; path = "QuotaMonitor/QuotaCollectorCoordinator.swift"; sourceTree = SOURCE_ROOT; };
 		C1968A9F974EF8C83F6C943C /* LoginItemManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LoginItemManager.swift"; path = "QuotaMonitor/LoginItemManager.swift"; sourceTree = SOURCE_ROOT; };
+		CCBCA941A8F2F2E672549A72 /* DirectoryWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DirectoryWatcher.swift"; path = "QuotaMonitor/DirectoryWatcher.swift"; sourceTree = SOURCE_ROOT; };
+		6679D0221D98C57591563ACB /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NotificationManager.swift"; path = "QuotaMonitor/NotificationManager.swift"; sourceTree = SOURCE_ROOT; };
 		BDB64AC89E3C26F3CF0A2A51 /* CodexCollector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CodexCollector.swift"; path = "QuotaMonitor/Collectors/CodexCollector.swift"; sourceTree = SOURCE_ROOT; };
 		128A229889BCA55D2CB615F8 /* ClaudeCollector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ClaudeCollector.swift"; path = "QuotaMonitor/Collectors/ClaudeCollector.swift"; sourceTree = SOURCE_ROOT; };
 		AC3BA126DCAE91638B841AAF /* KimiCollector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "KimiCollector.swift"; path = "QuotaMonitor/Collectors/KimiCollector.swift"; sourceTree = SOURCE_ROOT; };
@@ -112,6 +122,8 @@
 				D01BB7D71BE142C315FEA14C /* QuotaModels.swift */,
 				A0FF057512AB0A33D1B95A8B /* TimeFormatting.swift */,
 				C501F640FB7321CBE5F832C2 /* AppLocalization.swift */,
+				304E2E3BCB6AC2DCB09C6021 /* DarwinIPC.swift */,
+				FB69448CD37DF09FC42A29C2 /* QuotaWidgetIntents.swift */,
 			);
 			name = "Shared";
 			sourceTree = "<group>";
@@ -134,6 +146,8 @@
 				9E8C0FF26934367327973A03 /* QuotaMonitorApp.swift */,
 				4DA7197590D3AF1B4F12C18C /* QuotaCollectorCoordinator.swift */,
 				C1968A9F974EF8C83F6C943C /* LoginItemManager.swift */,
+				CCBCA941A8F2F2E672549A72 /* DirectoryWatcher.swift */,
+				6679D0221D98C57591563ACB /* NotificationManager.swift */,
 				0400F7498667853B14E66CD6 /* Collectors */,
 				596E642DEE148FBA62077D44 /* Info.plist */,
 				F027F520BAF04F7F84276B8C /* QuotaMonitor.entitlements */,
@@ -258,9 +272,13 @@
 				85CDE1C08CF12AA4D8AEF0EF /* QuotaModels.swift in Sources */,
 				F74F081DB7A3CD008A7F9D4A /* TimeFormatting.swift in Sources */,
 				D1DA960344A768EBD9114CC6 /* AppLocalization.swift in Sources */,
+				3CB107BF4CD3F7558D329562 /* DarwinIPC.swift in Sources */,
+				E2AE74A9A409C704C39EC5A6 /* QuotaWidgetIntents.swift in Sources */,
 				9355438337F49D994D04A1F9 /* QuotaMonitorApp.swift in Sources */,
 				72E225302876B60AF23AF93B /* QuotaCollectorCoordinator.swift in Sources */,
 				3F52EC041E57388628FCA6E8 /* LoginItemManager.swift in Sources */,
+				D2AA7C43C4DF0FBEF0866B93 /* DirectoryWatcher.swift in Sources */,
+				BFD6DC78F68E88884BD168A5 /* NotificationManager.swift in Sources */,
 				B5D24016CFC81E833FCF3B7F /* CodexCollector.swift in Sources */,
 				94BB86D48279D5C9A0FCF36F /* ClaudeCollector.swift in Sources */,
 				C252AC38C120CD0A6941EFCA /* KimiCollector.swift in Sources */,
@@ -276,6 +294,8 @@
 				C5461A6BBB311E4AB85D42AB /* QuotaModels.swift in Sources */,
 				9EB5A5DB3F3724B232EC01EE /* TimeFormatting.swift in Sources */,
 				6C90D8FAFCE4BD7D819D6A99 /* AppLocalization.swift in Sources */,
+				710CFEEA4B1CC9625F82FF0C /* DarwinIPC.swift in Sources */,
+				F894BA170E50FCAB635E9BBA /* QuotaWidgetIntents.swift in Sources */,
 				DD5345A2C752904E617FAA06 /* QuotaWidgetBundle.swift in Sources */,
 				E23449FA0EF68B116EC7037E /* QuotaTimelineProvider.swift in Sources */,
 				AA6A2394D56A6155F351CDD7 /* QuotaWidgetViews.swift in Sources */,

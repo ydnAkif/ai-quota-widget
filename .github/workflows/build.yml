@@ -1,0 +1,25 @@
+name: Build macOS App & Widget
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build QuotaMonitor & QuotaWidgetExtension (Unsigned CI check)
+        run: |
+          xcodebuild \
+            -project QuotaWidget.xcodeproj \
+            -scheme QuotaMonitor \
+            -configuration Release \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build

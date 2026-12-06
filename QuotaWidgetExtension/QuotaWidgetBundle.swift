@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -5,7 +6,11 @@ struct AIQuotaWidget: Widget {
     let kind: String = "\(AppGroup.bundleID).AIQuotaWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: QuotaTimelineProvider()) { entry in
+        AppIntentConfiguration(
+            kind: kind,
+            intent: QuotaWidgetConfigIntent.self,
+            provider: QuotaTimelineProvider()
+        ) { entry in
             QuotaWidgetView(entry: entry)
         }
         .configurationDisplayName("AI Kotaları")

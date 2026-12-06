@@ -24,11 +24,12 @@ struct QuotaMonitorEntry {
         Task {
             let snapshot = await coordinator.collectAndSave()
             let now = Date()
-            let lang = AppGroup.loadSettings().language
+            let settings = AppGroup.loadSettings()
+            let lang = settings.language
             let l10n = L10n(lang)
             print("Quota snapshot written to: \(AppGroup.quotaFileURL?.path ?? "<unavailable>")")
-            print("Language: \(lang.nativeName) | Generated at: \(QuotaTimeFormatter.clockTime(snapshot.generatedAt, language: lang))")
-            for svc in snapshot.services {
+            print("Language: \(lang.nativeName) | Theme: \(l10n.themeName(settings.theme)) | Generated at: \(QuotaTimeFormatter.clockTime(snapshot.generatedAt, language: lang))")
+            for svc in snapshot.services where settings.isServiceEnabled(svc.id) {
                 if svc.status == .ok, let primary = svc.primary {
                     let pct = Int(primary.effectivePercent(at: now).rounded())
                     let reset = QuotaTimeFormatter.resetCaption(until: primary.resetsAt, from: now, language: lang)
@@ -61,46 +62,80 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var statusItem: NSStatusItem?
     private var refreshTimer: Timer?
+    private var directoryWatcher: DirectoryWatcher?
+    private var refreshIPCToken: DarwinObserverToken?
+    private var settingsIPCToken: DarwinObserverToken?
+
+    private var settings: AppSettings = AppGroup.loadSettings()
     private var lastSnapshot: QuotaSnapshot?
-    private var currentLanguage: AppLanguage = AppGroup.loadSettings().language
-    private var currentTheme: AppTheme = AppGroup.loadSettings().theme
     private var isRefreshing = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        applyAppAppearance(currentTheme)
+        applyAppAppearance(settings.theme)
         loginItemManager.ensureRegisteredIfNeeded()
-        setupStatusItem()
+        updateStatusItemVisibility()
         schedulePeriodicRefresh()
         observeSystemWake()
+        setupDarwinIPC()
+        setupDirectoryWatcher()
 
         if let existing = AppGroup.loadSnapshot() {
             lastSnapshot = existing
             rebuildMenu()
         }
 
+        Task {
+            await coordinator.prepareNotificationsIfEnabled()
+        }
+
         triggerRefresh()
+    }
+
+    /// Re-opening QuotaMonitor.app from Spotlight/Finder restores the menu bar icon if it was hidden.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !settings.showMenuBarIcon {
+            settings.showMenuBarIcon = true
+            AppGroup.saveSettings(settings)
+            updateStatusItemVisibility()
+        }
+        triggerRefresh()
+        return true
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         refreshTimer?.invalidate()
+        directoryWatcher?.stop()
+        refreshIPCToken?.invalidate()
+        settingsIPCToken?.invalidate()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
     }
 
-    private func setupStatusItem() {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let button = item.button {
-            let l10n = L10n(currentLanguage)
-            let image = NSImage(
-                systemSymbolName: "gauge.with.dots.needle.67percent",
-                accessibilityDescription: l10n.mediumHeaderTitle
-            )
-            image?.isTemplate = true
-            button.image = image
-            button.toolTip = l10n.appTooltip
+    // MARK: - Status Item Visibility
+
+    private func updateStatusItemVisibility() {
+        if settings.showMenuBarIcon {
+            if statusItem == nil {
+                let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+                if let button = item.button {
+                    let l10n = L10n(settings.language)
+                    let image = NSImage(
+                        systemSymbolName: "gauge.with.dots.needle.67percent",
+                        accessibilityDescription: l10n.mediumHeaderTitle
+                    )
+                    image?.isTemplate = true
+                    button.image = image
+                    button.toolTip = l10n.appTooltip
+                }
+                statusItem = item
+            }
+            rebuildMenu()
+        } else if let existing = statusItem {
+            NSStatusBar.system.removeStatusItem(existing)
+            statusItem = nil
         }
-        statusItem = item
-        rebuildMenu()
     }
+
+    // MARK: - Background Triggers (Timer, Wake, Darwin IPC, FSEvents)
 
     private func schedulePeriodicRefresh() {
         refreshTimer?.invalidate()
@@ -125,6 +160,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
     }
 
+    private func setupDarwinIPC() {
+        refreshIPCToken = DarwinIPC.observe(DarwinIPC.refreshRequestedName) { [weak self] in
+            Task { @MainActor in
+                self?.triggerRefresh()
+            }
+        }
+
+        settingsIPCToken = DarwinIPC.observe(DarwinIPC.settingsChangedName) { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                let updated = AppGroup.loadSettings()
+                guard updated != self.settings else { return }
+                self.settings = updated
+                self.applyAppAppearance(updated.theme)
+                self.statusItem?.button?.toolTip = L10n(updated.language).appTooltip
+                self.updateStatusItemVisibility()
+            }
+        }
+    }
+
+    private func setupDirectoryWatcher() {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let watchedPaths = [
+            home.appendingPathComponent(".codex/sessions").path,
+            home.appendingPathComponent(".kimi-code/credentials").path
+        ]
+        let watcher = DirectoryWatcher(paths: watchedPaths, debounceInterval: 3.0, minimumCooldown: 15.0) { [weak self] in
+            Task { @MainActor in
+                self?.triggerRefresh()
+            }
+        }
+        watcher.start()
+        directoryWatcher = watcher
+    }
+
+    // MARK: - Menu Actions
+
     @objc private func handleSystemWake() {
         triggerRefresh()
     }
@@ -139,14 +211,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         rebuildMenu()
     }
 
+    @objc private func handleToggleNotifications() {
+        settings.notificationsEnabled.toggle()
+        AppGroup.saveSettings(settings)
+        if settings.notificationsEnabled {
+            Task { await coordinator.prepareNotificationsIfEnabled() }
+        }
+        rebuildMenu()
+    }
+
+    @objc private func handleToggleService(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let id = ServiceID(rawValue: raw) else {
+            return
+        }
+        var current = settings.enabledServices
+        if let idx = current.firstIndex(of: id) {
+            // Keep at least one service visible
+            guard current.count > 1 else { return }
+            current.remove(at: idx)
+        } else {
+            // Preserve canonical ServiceID order
+            current = ServiceID.allCases.filter { $0 == id || current.contains($0) }
+        }
+        settings.enabledServices = current
+        AppGroup.saveSettings(settings)
+        rebuildMenu()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     @objc private func handleSelectLanguage(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String,
               let selected = AppLanguage(rawValue: raw),
-              selected != currentLanguage else {
+              selected != settings.language else {
             return
         }
-        currentLanguage = selected
-        AppGroup.saveSettings(AppSettings(language: selected, theme: currentTheme))
+        settings.language = selected
+        AppGroup.saveSettings(settings)
         statusItem?.button?.toolTip = L10n(selected).appTooltip
         rebuildMenu()
         WidgetCenter.shared.reloadAllTimelines()
@@ -155,14 +256,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func handleSelectTheme(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String,
               let selected = AppTheme(rawValue: raw),
-              selected != currentTheme else {
+              selected != settings.theme else {
             return
         }
-        currentTheme = selected
-        AppGroup.saveSettings(AppSettings(language: currentLanguage, theme: selected))
+        settings.theme = selected
+        AppGroup.saveSettings(settings)
         applyAppAppearance(selected)
         rebuildMenu()
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    @objc private func handleHideMenuBarIcon() {
+        settings.showMenuBarIcon = false
+        AppGroup.saveSettings(settings)
+        updateStatusItemVisibility()
+    }
+
+    @objc private func handleQuit() {
+        NSApp.terminate(nil)
     }
 
     private func applyAppAppearance(_ theme: AppTheme) {
@@ -174,10 +285,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .dark:
             NSApp.appearance = NSAppearance(named: .darkAqua)
         }
-    }
-
-    @objc private func handleQuit() {
-        NSApp.terminate(nil)
     }
 
     private func triggerRefresh() {
@@ -196,15 +303,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func rebuildMenu() {
+        guard let statusItem else { return }
         let menu = NSMenu()
         let now = Date()
-        let l10n = L10n(currentLanguage)
+        let lang = settings.language
+        let l10n = L10n(lang)
 
         let headerTitle: String
         if isRefreshing {
             headerTitle = l10n.menuUpdating
         } else if let snap = lastSnapshot {
-            headerTitle = l10n.menuLastUpdated(QuotaTimeFormatter.clockTime(snap.generatedAt, language: currentLanguage))
+            headerTitle = l10n.menuLastUpdated(QuotaTimeFormatter.clockTime(snap.generatedAt, language: lang))
         } else {
             headerTitle = l10n.mediumHeaderTitle
         }
@@ -213,13 +322,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(headerItem)
         menu.addItem(.separator())
 
-        for serviceID in ServiceID.allCases {
+        for serviceID in settings.enabledServices {
             let svc = lastSnapshot?.service(for: serviceID) ?? .unavailable(serviceID, at: now)
             let line: String
             if svc.status == .ok, let primary = svc.primary {
                 let pct = Int(primary.effectivePercent(at: now).rounded())
                 let pctText = l10n.formatPercent(pct)
-                let reset = QuotaTimeFormatter.resetCaption(until: primary.resetsAt, from: now, language: currentLanguage)
+                let reset = QuotaTimeFormatter.resetCaption(until: primary.resetsAt, from: now, language: lang)
                 if let secondary = svc.secondary {
                     let secPct = l10n.formatPercent(Int(secondary.effectivePercent(at: now).rounded()))
                     let secLabel = l10n.windowLabel(secondary.label)
@@ -257,39 +366,74 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loginItem.state = loginItemManager.isEnabled ? .on : .off
         menu.addItem(loginItem)
 
-        // Language submenu (Türkçe / English)
+        let alertsItem = NSMenuItem(
+            title: l10n.menuNotifications,
+            action: #selector(handleToggleNotifications),
+            keyEquivalent: ""
+        )
+        alertsItem.target = self
+        alertsItem.state = settings.notificationsEnabled ? .on : .off
+        menu.addItem(alertsItem)
+
+        // Visible Services submenu
+        let servicesItem = NSMenuItem(title: l10n.menuServices, action: nil, keyEquivalent: "")
+        let servicesSubmenu = NSMenu()
+        for id in ServiceID.allCases {
+            let opt = NSMenuItem(
+                title: id.displayName,
+                action: #selector(handleToggleService(_:)),
+                keyEquivalent: ""
+            )
+            opt.target = self
+            opt.representedObject = id.rawValue
+            opt.state = settings.isServiceEnabled(id) ? .on : .off
+            servicesSubmenu.addItem(opt)
+        }
+        servicesItem.submenu = servicesSubmenu
+        menu.addItem(servicesItem)
+
+        // Language submenu
         let languageItem = NSMenuItem(title: l10n.menuLanguage, action: nil, keyEquivalent: "")
         let languageSubmenu = NSMenu()
-        for lang in AppLanguage.allCases {
+        for languageOption in AppLanguage.allCases {
             let opt = NSMenuItem(
-                title: lang.nativeName,
+                title: languageOption.nativeName,
                 action: #selector(handleSelectLanguage(_:)),
                 keyEquivalent: ""
             )
             opt.target = self
-            opt.representedObject = lang.rawValue
-            opt.state = (lang == currentLanguage) ? .on : .off
+            opt.representedObject = languageOption.rawValue
+            opt.state = (languageOption == settings.language) ? .on : .off
             languageSubmenu.addItem(opt)
         }
         languageItem.submenu = languageSubmenu
         menu.addItem(languageItem)
 
-        // Appearance submenu (System / Light / Dark)
+        // Appearance submenu
         let themeItem = NSMenuItem(title: l10n.menuAppearance, action: nil, keyEquivalent: "")
         let themeSubmenu = NSMenu()
-        for theme in AppTheme.allCases {
+        for themeOption in AppTheme.allCases {
             let opt = NSMenuItem(
-                title: l10n.themeName(theme),
+                title: l10n.themeName(themeOption),
                 action: #selector(handleSelectTheme(_:)),
                 keyEquivalent: ""
             )
             opt.target = self
-            opt.representedObject = theme.rawValue
-            opt.state = (theme == currentTheme) ? .on : .off
+            opt.representedObject = themeOption.rawValue
+            opt.state = (themeOption == settings.theme) ? .on : .off
             themeSubmenu.addItem(opt)
         }
         themeItem.submenu = themeSubmenu
         menu.addItem(themeItem)
+
+        // Hide Menu Bar Icon (Widget-only mode)
+        let hideTrayItem = NSMenuItem(
+            title: l10n.menuShowTrayIcon,
+            action: #selector(handleHideMenuBarIcon),
+            keyEquivalent: ""
+        )
+        hideTrayItem.target = self
+        menu.addItem(hideTrayItem)
 
         menu.addItem(.separator())
 
@@ -301,6 +445,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         quitItem.target = self
         menu.addItem(quitItem)
 
-        statusItem?.menu = menu
+        statusItem.menu = menu
     }
 }

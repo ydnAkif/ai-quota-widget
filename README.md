@@ -16,14 +16,19 @@
 
 ## Features
 
-- **5 AI Services in One Glance:** Codex, Claude, Kimi, Gemini, and GitHub Copilot.
-- **Native macOS Desktop Widget (`WidgetKit`):**
+- **5 AI Services in One Glance:** Codex, Claude, Kimi, Gemini, and GitHub Copilot (toggleable individually).
+- **Interactive Native macOS Desktop Widget (`WidgetKit` + `AppIntents`):**
   - **Small & Medium** sizes with progress bars, percentage indicators, reset countdowns, and secondary window badges (`7d`, `Mo`, or Copilot request counts like `162/1500`).
-  - Automatically dims when data is older than **15 minutes** so stale snapshots are immediately recognizable.
-- **Unobtrusive Background Host App (`LSUIElement`):**
-  - No Dock icon; lives quietly in the menu bar with **Refresh Now**, **Launch at Login** (`SMAppService.mainApp`), **Language** (`Türkçe` / `English`), and **Appearance** (`System` / `Light` / `Dark`) switchers.
-  - Refreshes automatically every **5 minutes** and on wake from sleep.
-- **Fault-Isolated Collectors:** All 5 sources are collected concurrently; if any service is unconfigured or unreachable, it shows `no data` / `veri yok` while the others keep working.
+  - **Instant `↻` Refresh Button** right inside the widget header — bypasses background `chronod` throttling on click.
+  - **Right-Click "Edit Widget" Settings:** Configure **Language** (`Türkçe` / `English`), **Appearance** (`System` / `Light` / `Dark`), **Menu Bar Visibility** (including pure Widget-only mode!), and **Visible Services** directly from the widget.
+  - **True Desktop Light & Dark Palettes:** Uses explicit full-color palettes that stay crisp even when macOS Desktop strips semantic `colorScheme` overrides, while automatically adapting to macOS accented/monochrome desktop mode.
+  - Automatically dims when data is older than **15 minutes**.
+- **Real-Time File Watcher + Smart Alerts:**
+  - `FSEvents` directory watcher monitors `~/.codex/sessions` and `~/.kimi-code/credentials` so active CLI sessions update the widget within seconds without waiting for the 5-minute poll.
+  - Optional **Quota Alerts** (`UNUserNotificationCenter`) notify you once when a service crosses **90%** or when a depleted quota window resets.
+  - Retains recent valid readings across momentary Wi-Fi blips instead of flashing `no data`.
+- **Optional Menu Bar or Pure Widget-Only Mode (`LSUIElement`):**
+  - Hide the menu bar icon anytime (from the menu bar or **Edit Widget**) to run 100% invisibly in the background; re-open `/Applications/QuotaMonitor.app` from Spotlight/Finder whenever you want the menu bar icon back.
 - **Privacy & Security First:** Tokens are read only from your local CLI credentials/Keychain, never logged or persisted into `quota.json`, sent using ephemeral `URLSession`s strictly to their own service endpoints.
 
 ## Architecture
@@ -64,6 +69,14 @@ Because macOS WidgetKit extensions are sandboxed and cannot read Keychain items 
 
 ## Quick Start (Build & Install)
 
+### Option A: One-Line Install
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ydnAkif/ai-quota-widget/main/scripts/install-remote.sh | bash
+```
+
+### Option B: Clone & Build
+
 ```bash
 git clone https://github.com/ydnAkif/ai-quota-widget.git
 cd ai-quota-widget
@@ -93,7 +106,8 @@ After installation:
 Codex, Claude, Kimi, Gemini ve GitHub Copilot kullanım yüzdelerini ve sıfırlanmaya kalan sürelerini macOS masaüstünde gösteren yerel WidgetKit uygulaması.
 
 - **Kurulum:** `./scripts/build-and-install.sh` betiği makinenizdeki `Apple Development` sertifikasını otomatik algılayıp `Local.xcconfig` oluşturur, uygulamayı `/Applications/QuotaMonitor.app` altına kurar ve başlatır.
-- **Dil ve Tema:** Menü çubuğu ikonundan **Dil / Language** (`Türkçe` / `English`) ve **Görünüm / Appearance** (`Sistem` / `Açık` / `Koyu`) seçtiğinizde hem menü hem masaüstü widget'ı anında güncellenir.
+- **Etkileşimli Widget & Ayarlar:** Widget sağ üstündeki **`↻`** butonuyla anında yenileyebilir, widget'a sağ tıklayıp **Widget'ı Düzenle (Edit Widget)** menüsünden **Dil** (`Türkçe` / `English`), **Görünüm** (`Sistem` / `Açık` / `Koyu`), **Menü Çubuğu İkonu** (tamamen gizleyip sadece widget olarak çalıştırma dahil) ve **Gösterilecek Servisler** ayarlarını değiştirebilirsiniz.
+- **Anlık İzleme ve Bildirimler:** `FSEvents` ile `~/.codex/sessions` ve `~/.kimi-code` değişimlerini anında yakalar; kota **%90**'ı aştığında veya sıfırlandığında isteğe bağlı bildirim gönderir.
 - **Güvenlik:** Token'lar loglanmaz, `quota.json` dosyasına yazılmaz ve yalnızca kendi resmi servis uç noktalarına gönderilir.
 
 ## License

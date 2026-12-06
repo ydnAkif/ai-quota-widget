@@ -1,3 +1,4 @@
+import AppIntents
 import Foundation
 import WidgetKit
 
@@ -6,6 +7,7 @@ struct QuotaTimelineEntry: TimelineEntry {
     let snapshot: QuotaSnapshot?
     let language: AppLanguage
     let theme: AppTheme
+    let visibleServices: [ServiceID]
     let isPlaceholder: Bool
 
     var isStale: Bool {
@@ -15,7 +17,10 @@ struct QuotaTimelineEntry: TimelineEntry {
     }
 }
 
-struct QuotaTimelineProvider: TimelineProvider {
+struct QuotaTimelineProvider: AppIntentTimelineProvider {
+    typealias Entry = QuotaTimelineEntry
+    typealias Intent = QuotaWidgetConfigIntent
+
     func placeholder(in context: Context) -> QuotaTimelineEntry {
         let settings = AppGroup.loadSettings()
         return QuotaTimelineEntry(
@@ -23,37 +28,43 @@ struct QuotaTimelineProvider: TimelineProvider {
             snapshot: .placeholder(),
             language: settings.language,
             theme: settings.theme,
+            visibleServices: settings.enabledServices,
             isPlaceholder: true
         )
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (QuotaTimelineEntry) -> Void) {
+    func snapshot(for configuration: QuotaWidgetConfigIntent, in context: Context) async -> QuotaTimelineEntry {
         let now = Date()
-        let settings = AppGroup.loadSettings()
+        let settings = syncAndResolveSettings(from: configuration)
         let existing = AppGroup.loadSnapshot()
+        let visible = configuration.resolvedServices(fallback: settings.enabledServices)
+
         if context.isPreview {
             let snap = existing ?? .placeholder(at: now)
-            completion(QuotaTimelineEntry(
+            return QuotaTimelineEntry(
                 date: now,
                 snapshot: snap,
                 language: settings.language,
                 theme: settings.theme,
+                visibleServices: visible,
                 isPlaceholder: existing == nil
-            ))
-            return
+            )
         }
-        completion(QuotaTimelineEntry(
+
+        return QuotaTimelineEntry(
             date: now,
             snapshot: existing,
             language: settings.language,
             theme: settings.theme,
+            visibleServices: visible,
             isPlaceholder: false
-        ))
+        )
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<QuotaTimelineEntry>) -> Void) {
+    func timeline(for configuration: QuotaWidgetConfigIntent, in context: Context) async -> Timeline<QuotaTimelineEntry> {
         let now = Date()
-        let settings = AppGroup.loadSettings()
+        let settings = syncAndResolveSettings(from: configuration)
+        let visible = configuration.resolvedServices(fallback: settings.enabledServices)
         let snapshot = AppGroup.loadSnapshot()
 
         guard let snapshot else {
@@ -62,17 +73,16 @@ struct QuotaTimelineProvider: TimelineProvider {
                 snapshot: nil,
                 language: settings.language,
                 theme: settings.theme,
+                visibleServices: visible,
                 isPlaceholder: false
             )
             let nextCheck = now.addingTimeInterval(2 * 60)
-            completion(Timeline(entries: [entry], policy: .after(nextCheck)))
-            return
+            return Timeline(entries: [entry], policy: .after(nextCheck))
         }
 
         let staleAt = snapshot.generatedAt.addingTimeInterval(QuotaSnapshot.staleThreshold)
         var dates: [Date] = [now]
 
-        // Schedule 1-minute updates for the next 15 minutes so reset countdowns stay fresh
         for minuteOffset in 1...15 {
             let candidate = now.addingTimeInterval(Double(minuteOffset) * 60.0)
             if candidate < staleAt {
@@ -80,7 +90,6 @@ struct QuotaTimelineProvider: TimelineProvider {
             }
         }
 
-        // Ensure an exact transition entry right when the snapshot crosses the 15-minute stale threshold
         if staleAt > now {
             dates.append(staleAt.addingTimeInterval(1))
         }
@@ -92,11 +101,50 @@ struct QuotaTimelineProvider: TimelineProvider {
                 snapshot: snapshot,
                 language: settings.language,
                 theme: settings.theme,
+                visibleServices: visible,
                 isPlaceholder: false
             )
         }
 
         let nextReload = now.addingTimeInterval(5 * 60)
-        completion(Timeline(entries: entries, policy: .after(nextReload)))
+        return Timeline(entries: entries, policy: .after(nextReload))
+    }
+
+    /// Syncs explicit Edit Widget overrides (language, theme, menu bar visibility) back to shared AppSettings.
+    private func syncAndResolveSettings(from config: QuotaWidgetConfigIntent) -> AppSettings {
+        var settings = AppGroup.loadSettings()
+        var changed = false
+
+        let resolvedLang = config.resolvedLanguage(fallback: settings.language)
+        if config.language != .appDefault && settings.language != resolvedLang {
+            settings.language = resolvedLang
+            changed = true
+        }
+
+        let resolvedTheme = config.resolvedTheme(fallback: settings.theme)
+        if config.theme != .appDefault && settings.theme != resolvedTheme {
+            settings.theme = resolvedTheme
+            changed = true
+        }
+
+        if config.menuBar == .show && !settings.showMenuBarIcon {
+            settings.showMenuBarIcon = true
+            changed = true
+        } else if config.menuBar == .hide && settings.showMenuBarIcon {
+            settings.showMenuBarIcon = false
+            changed = true
+        }
+
+        if changed {
+            AppGroup.saveSettings(settings, notify: true)
+        }
+
+        return AppSettings(
+            language: resolvedLang,
+            theme: resolvedTheme,
+            showMenuBarIcon: settings.showMenuBarIcon,
+            notificationsEnabled: settings.notificationsEnabled,
+            enabledServices: settings.enabledServices
+        )
     }
 }

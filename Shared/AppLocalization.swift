@@ -32,29 +32,62 @@ public enum AppTheme: String, Codable, CaseIterable, Identifiable, Sendable {
 public struct AppSettings: Codable, Equatable, Sendable {
     public var language: AppLanguage
     public var theme: AppTheme
+    public var showMenuBarIcon: Bool
+    public var notificationsEnabled: Bool
+    public var enabledServices: [ServiceID]
 
-    public init(language: AppLanguage = .turkish, theme: AppTheme = .system) {
+    public init(
+        language: AppLanguage = .turkish,
+        theme: AppTheme = .system,
+        showMenuBarIcon: Bool = true,
+        notificationsEnabled: Bool = true,
+        enabledServices: [ServiceID] = ServiceID.allCases
+    ) {
         self.language = language
         self.theme = theme
+        self.showMenuBarIcon = showMenuBarIcon
+        self.notificationsEnabled = notificationsEnabled
+        self.enabledServices = enabledServices.isEmpty ? ServiceID.allCases : enabledServices
     }
 
     private enum CodingKeys: String, CodingKey {
         case language
         case theme
+        case showMenuBarIcon
+        case notificationsEnabled
+        case enabledServices
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .turkish
         self.theme = try container.decodeIfPresent(AppTheme.self, forKey: .theme) ?? .system
+        self.showMenuBarIcon = try container.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? true
+        self.notificationsEnabled = try container.decodeIfPresent(Bool.self, forKey: .notificationsEnabled) ?? true
+
+        if let rawIDs = try container.decodeIfPresent([String].self, forKey: .enabledServices) {
+            let parsed = rawIDs.compactMap(ServiceID.init(rawValue:))
+            self.enabledServices = parsed.isEmpty ? ServiceID.allCases : parsed
+        } else {
+            self.enabledServices = ServiceID.allCases
+        }
+    }
+
+    public func isServiceEnabled(_ id: ServiceID) -> Bool {
+        enabledServices.contains(id)
     }
 }
 
 public extension AppGroup {
     static let settingsFileName = "settings.json"
+    static let refreshRequestFileName = "refresh.request"
 
     static var settingsFileURL: URL? {
         containerURL?.appendingPathComponent(settingsFileName, isDirectory: false)
+    }
+
+    static var refreshRequestURL: URL? {
+        containerURL?.appendingPathComponent(refreshRequestFileName, isDirectory: false)
     }
 
     static func loadSettings() -> AppSettings {
@@ -63,19 +96,10 @@ public extension AppGroup {
            let decoded = try? JSONDecoder().decode(AppSettings.self, from: data) {
             return decoded
         }
-        if let defaults = UserDefaults(suiteName: identifier) {
-            let lang = defaults.string(forKey: "appLanguage").flatMap(AppLanguage.init(rawValue:)) ?? .turkish
-            let theme = defaults.string(forKey: "appTheme").flatMap(AppTheme.init(rawValue:)) ?? .system
-            return AppSettings(language: lang, theme: theme)
-        }
-        return AppSettings(language: .turkish, theme: .system)
+        return AppSettings()
     }
 
-    static func saveSettings(_ settings: AppSettings) {
-        if let defaults = UserDefaults(suiteName: identifier) {
-            defaults.set(settings.language.rawValue, forKey: "appLanguage")
-            defaults.set(settings.theme.rawValue, forKey: "appTheme")
-        }
+    static func saveSettings(_ settings: AppSettings, notify: Bool = false) {
         guard let container = containerURL else { return }
         try? FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
         let url = container.appendingPathComponent(settingsFileName, isDirectory: false)
@@ -84,6 +108,18 @@ public extension AppGroup {
         if let data = try? encoder.encode(settings) {
             try? data.write(to: url, options: [.atomic])
         }
+        if notify {
+            DarwinIPC.post(DarwinIPC.settingsChangedName)
+        }
+    }
+
+    static func writeRefreshRequest() {
+        guard let container = containerURL else { return }
+        try? FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
+        let url = container.appendingPathComponent(refreshRequestFileName, isDirectory: false)
+        let stamp = String(Date().timeIntervalSince1970)
+        try? stamp.data(using: .utf8)?.write(to: url, options: [.atomic])
+        DarwinIPC.post(DarwinIPC.refreshRequestedName)
     }
 }
 
@@ -163,7 +199,6 @@ public struct L10n: Sendable {
         }
     }
 
-    /// Maps canonical stored window labels ("5s", "7g", "Ay", etc.) to the active display language.
     public func windowLabel(_ canonical: String) -> String {
         switch language {
         case .turkish:
@@ -185,7 +220,6 @@ public struct L10n: Sendable {
         }
     }
 
-    /// Localizes a stored ServiceQuota note (e.g. "veri yok") dynamically.
     public func localizedNote(_ rawNote: String?) -> String {
         guard let rawNote, !rawNote.isEmpty else { return noData }
         if rawNote == "veri yok" || rawNote == "no data" {
@@ -231,6 +265,27 @@ public struct L10n: Sendable {
         }
     }
 
+    public var menuNotifications: String {
+        switch language {
+        case .turkish: return "Kota Bildirimleri"
+        case .english: return "Quota Alerts"
+        }
+    }
+
+    public var menuServices: String {
+        switch language {
+        case .turkish: return "Gösterilen Servisler"
+        case .english: return "Visible Services"
+        }
+    }
+
+    public var menuShowTrayIcon: String {
+        switch language {
+        case .turkish: return "Menü Çubuğu İkonunu Gizle"
+        case .english: return "Hide Menu Bar Icon"
+        }
+    }
+
     public var menuLanguage: String {
         switch language {
         case .turkish: return "Dil"
@@ -267,6 +322,36 @@ public struct L10n: Sendable {
         switch language {
         case .turkish: return "%\(value)"
         case .english: return "\(value)%"
+        }
+    }
+
+    // MARK: - Notification Strings
+
+    public func highUsageTitle(service: String, percent: Int) -> String {
+        switch language {
+        case .turkish: return "\(service) kotası %\(percent) seviyesine ulaştı"
+        case .english: return "\(service) quota reached \(percent)%"
+        }
+    }
+
+    public func highUsageBody(resetText: String) -> String {
+        switch language {
+        case .turkish: return "5 saatlik pencere dolmak üzere (\(resetText))."
+        case .english: return "Current quota window is nearly full (\(resetText))."
+        }
+    }
+
+    public func quotaResetTitle(service: String) -> String {
+        switch language {
+        case .turkish: return "\(service) kotası sıfırlandı"
+        case .english: return "\(service) quota has reset"
+        }
+    }
+
+    public func quotaResetBody(windowLabel: String) -> String {
+        switch language {
+        case .turkish: return "\(windowLabel) kota penceresi tekrar kullanıma hazır."
+        case .english: return "Your \(windowLabel) quota window is ready again."
         }
     }
 }
